@@ -1,5 +1,5 @@
 // conteggio triangoli, grafo non orientato
-// per ora: lettura archi, pulizia, rinumerazione
+// per ora: lettura archi, pulizia, rinumerazione, csr
 
 #include <algorithm>
 #include <cstdio>
@@ -72,6 +72,37 @@ int rinumera(vector<Arco>& archi) {
     return id.size();
 }
 
+// vicini in avanti di u
+struct CSR {
+    int numVertici = 0;
+    vector<int> inizio;  // numVertici + 1 elementi
+    vector<int> vicini;  // un elemento per arco
+};
+
+// archi gia' ordinati per (u, v): basta contare e fare il prefix-sum
+CSR costruisciCSR(const vector<Arco>& archi, int numVertici) {
+    CSR g;
+    g.numVertici = numVertici;
+
+    vector<int> grado(numVertici, 0);
+    for (const Arco& a : archi) {
+        grado[a.first]++;
+    }
+
+    // prefix-sum esclusivo
+    g.inizio.resize(numVertici + 1);
+    g.inizio[0] = 0;
+    for (int i = 0; i < numVertici; i++) {
+        g.inizio[i + 1] = g.inizio[i] + grado[i];
+    }
+
+    g.vicini.resize(archi.size());
+    for (size_t k = 0; k < archi.size(); k++) {
+        g.vicini[k] = archi[k].second;
+    }
+    return g;
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) {
         fprintf(stderr, "Uso: %s file_archi.txt\n", argv[0]);
@@ -81,6 +112,12 @@ int main(int argc, char** argv) {
     Pulizia pulizia;
     vector<Arco> archi = leggiArchi(argv[1], pulizia);
     int numVertici = rinumera(archi);
+    CSR g = costruisciCSR(archi, numVertici);
+
+    if (g.inizio[numVertici] != (int)archi.size()) {
+        fprintf(stderr, "CSR sbagliato: inizio[n] diverso dal numero di archi\n");
+        return 1;
+    }
 
     printf("righe lette: %ld\n", pulizia.righeLette);
     printf("cappi tolti: %ld\n", pulizia.cappi);
