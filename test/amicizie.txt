@@ -1,0 +1,6 @@
+# Anna(0), Bea(1), Carlo(2) sono amici fra loro; Carlo conosce anche Dario(3).
+# Archi: 4. Triangoli: 1 (Anna-Bea-Carlo).
+0 1
+1 2
+2 0
+2 3

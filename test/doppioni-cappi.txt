@@ -1,0 +1,10 @@
+# Lo stesso triangolo 0-1-2, scritto male: archi ripetuti nei due versi e due cappi.
+# Dopo la pulizia: 3 archi, 2 cappi tolti, 3 doppioni tolti. Triangoli: 1.
+0 1
+1 0
+1 2
+2 1
+2 0
+0 2
+1 1
+2 2

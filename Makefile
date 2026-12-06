@@ -14,6 +14,9 @@ endif
 triangoli: triangoli.cpp
 	$(CXX) $(CXXFLAGS) $(OPENMP) $< -o $@ $(LDLIBS)
 
-.PHONY: clean
+.PHONY: test clean
+test: triangoli
+	sh verifica.sh
+
 clean:
 	rm -f triangoli

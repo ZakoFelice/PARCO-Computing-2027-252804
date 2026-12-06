@@ -1,9 +1,10 @@
 // conteggio triangoli, grafo non orientato
-// per ora: lettura archi, pulizia, rinumerazione, csr
+// lettura archi, pulizia, rinumerazione, csr, conteggio sequenziale
 
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -103,9 +104,88 @@ CSR costruisciCSR(const vector<Arco>& archi, int numVertici) {
     return g;
 }
 
+// fusione: due indici sulle liste ordinate, avanza quello col valore piu' piccolo
+int comuniFusione(const CSR& g, int u, int v) {
+    int i = g.inizio[u], fineU = g.inizio[u + 1];
+    int j = g.inizio[v], fineV = g.inizio[v + 1];
+    int comuni = 0;
+    while (i < fineU && j < fineV) {
+        if (g.vicini[i] < g.vicini[j]) {
+            i++;
+        } else if (g.vicini[i] > g.vicini[j]) {
+            j++;
+        } else {
+            comuni++;
+            i++;
+            j++;
+        }
+    }
+    return comuni;
+}
+
+
+bool cercaBinaria(const int* a, int n, int chiave) {
+    int lo = 0, hi = n - 1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] == chiave) {
+            return true;
+        } else if (a[mid] < chiave) {
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return false;
+}
+
+// ogni elemento della lista piu' corta cercato nella piu' lunga
+int comuniBinaria(const CSR& g, int u, int v) {
+    int lungU = g.inizio[u + 1] - g.inizio[u];
+    int lungV = g.inizio[v + 1] - g.inizio[v];
+    if (lungU > lungV) {
+        swap(u, v);
+        swap(lungU, lungV);
+    }
+    const int* corta = &g.vicini[g.inizio[u]];
+    const int* lunga = &g.vicini[g.inizio[v]];
+
+    int comuni = 0;
+    for (int i = 0; i < lungU; i++) {
+        if (cercaBinaria(lunga, lungV, corta[i])) {
+            comuni++;
+        }
+    }
+    return comuni;
+}
+
+// per ogni arco orientato (u, v): quanti vicini in comune hanno N+(u) e N+(v)
+long contaTriangoli(const CSR& g, bool binaria) {
+    long totale = 0;
+    for (int u = 0; u < g.numVertici; u++) {
+        for (int k = g.inizio[u]; k < g.inizio[u + 1]; k++) {
+            int v = g.vicini[k];
+            if (binaria) {
+                totale += comuniBinaria(g, u, v);
+            } else {
+                totale += comuniFusione(g, u, v);
+            }
+        }
+    }
+    return totale;
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) {
-        fprintf(stderr, "Uso: %s file_archi.txt\n", argv[0]);
+        fprintf(stderr, "Uso: %s file_archi.txt [fusione|binaria]\n", argv[0]);
+        return 1;
+    }
+    string kernel = "fusione";
+    if (argc >= 3) {
+        kernel = argv[2];
+    }
+    if (kernel != "fusione" && kernel != "binaria") {
+        fprintf(stderr, "Kernel sconosciuto: %s (fusione o binaria)\n", kernel.c_str());
         return 1;
     }
 
@@ -124,5 +204,9 @@ int main(int argc, char** argv) {
     printf("doppioni tolti: %ld\n", pulizia.doppioni);
     printf("archi: %zu\n", archi.size());
     printf("vertici: %d\n", numVertici);
+
+    long triangoli = contaTriangoli(g, kernel == "binaria");
+    printf("kernel: %s\n", kernel.c_str());
+    printf("triangoli: %ld\n", triangoli);
     return 0;
 }

@@ -1,0 +1,8 @@
+# Grafo completo su 4 vertici: tutti collegati a tutti.
+# Archi: 6. Triangoli: 4.
+0 1
+0 2
+0 3
+1 2
+1 3
+2 3
