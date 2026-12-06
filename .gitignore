@@ -1,0 +1,7 @@
+# binario compilato
+/triangoli
+# grafi scaricati (si riscaricano con lo script, non vanno nel repository)
+/grafi/*.txt
+/grafi/*.gz
+__pycache__/
+.DS_Store
