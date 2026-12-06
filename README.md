@@ -10,7 +10,7 @@ Deliverable 1 di Introduction to Parallel Computing (UniTN, a.a. 2026–2027): c
 ## Uso
 
 ```
-./triangoli grafo.txt [fusione|binaria]
+./triangoli grafo.txt [fusione|binaria] [seq|omp|lavoro] [ripetizioni]
 ```
 
 ## Test

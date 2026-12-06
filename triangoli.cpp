@@ -197,6 +197,78 @@ long contaParallelo(const CSR& g, bool binaria) {
     return totale;
 }
 
+// passi ricerca binaria: floor(log2 n) + 1
+int passiRicerca(int n) {
+    int passi = 0;
+    while (n > 0) {
+        n = n / 2;
+        passi++;
+    }
+    return passi;
+}
+
+// lavoro per thread: vertici, passi stimati, tempo
+// contatori locali scritti una volta alla fine (false sharing)
+long misuraLavoro(const CSR& g, bool binaria) {
+    int maxThread = omp_get_max_threads();
+    vector<long> verticiThread(maxThread, 0);
+    vector<long> passiThread(maxThread, 0);
+    vector<double> tempoThread(maxThread, 0.0);
+    int numThread = 1;
+    long totale = 0;
+
+    #pragma omp parallel reduction(+:totale)
+    {
+        int id = omp_get_thread_num();
+        #pragma omp single
+        numThread = omp_get_num_threads();
+
+        long mieiVertici = 0, mieiPassi = 0;
+        double inizio = omp_get_wtime();
+
+        // nowait: ognuno ferma il suo tempo appena finisce
+        #pragma omp for schedule(runtime) nowait
+        for (int u = 0; u < g.numVertici; u++) {
+            mieiVertici++;
+            int lungU = g.inizio[u + 1] - g.inizio[u];
+            for (int k = g.inizio[u]; k < g.inizio[u + 1]; k++) {
+                int v = g.vicini[k];
+                int lungV = g.inizio[v + 1] - g.inizio[v];
+                if (binaria) {
+                    totale += comuniBinaria(g, u, v);
+                    mieiPassi += (long)min(lungU, lungV) * passiRicerca(max(lungU, lungV));
+                } else {
+                    totale += comuniFusione(g, u, v);
+                    mieiPassi += lungU + lungV;
+                }
+            }
+        }
+
+        tempoThread[id] = omp_get_wtime() - inizio;
+        verticiThread[id] = mieiVertici;
+        passiThread[id] = mieiPassi;
+    }
+
+    long passiMax = 0, passiMin = passiThread[0], passiSomma = 0;
+    double tempoMax = 0, tempoMin = tempoThread[0];
+    for (int t = 0; t < numThread; t++) {
+        printf("thread %d: vertici %ld, passi %ld, tempo %.9f s\n",
+               t, verticiThread[t], passiThread[t], tempoThread[t]);
+        passiMax = max(passiMax, passiThread[t]);
+        passiMin = min(passiMin, passiThread[t]);
+        passiSomma += passiThread[t];
+        tempoMax = max(tempoMax, tempoThread[t]);
+        tempoMin = min(tempoMin, tempoThread[t]);
+    }
+    double passiMedia = (double)passiSomma / numThread;
+    printf("thread effettivi: %d\n", numThread);
+    printf("passi totali: %ld\n", passiSomma);
+    printf("passi max/media: %.3f\n", passiMax / passiMedia);
+    printf("passi max/min: %.3f\n", (double)passiMax / passiMin);
+    printf("tempo max/min: %.3f\n", tempoMax / tempoMin);
+    return totale;
+}
+
 long conta(const CSR& g, bool binaria, bool parallelo) {
     if (parallelo) {
         return contaParallelo(g, binaria);
@@ -215,7 +287,7 @@ int threadEffettivi() {
     return numThread;
 }
 
-// schedule impostata con OMP_SCHEDULE, da stampare insieme ai tempi
+// schedule letta da OMP_SCHEDULE
 string nomeSchedule() {
     omp_sched_t tipo;
     int chunk;
@@ -235,7 +307,7 @@ string nomeSchedule() {
 
 int main(int argc, char** argv) {
     if (argc < 2) {
-        fprintf(stderr, "Uso: %s file_archi.txt [fusione|binaria] [seq|omp] [ripetizioni]\n", argv[0]);
+        fprintf(stderr, "Uso: %s file_archi.txt [fusione|binaria] [seq|omp|lavoro] [ripetizioni]\n", argv[0]);
         return 1;
     }
     string kernel = "fusione";
@@ -250,8 +322,8 @@ int main(int argc, char** argv) {
     if (argc >= 4) {
         versione = argv[3];
     }
-    if (versione != "seq" && versione != "omp") {
-        fprintf(stderr, "Versione sconosciuta: %s (seq o omp)\n", versione.c_str());
+    if (versione != "seq" && versione != "omp" && versione != "lavoro") {
+        fprintf(stderr, "Versione sconosciuta: %s (seq, omp o lavoro)\n", versione.c_str());
         return 1;
     }
     int ripetizioni = 5;
@@ -259,7 +331,7 @@ int main(int argc, char** argv) {
         ripetizioni = atoi(argv[4]);
     }
     bool binaria = (kernel == "binaria");
-    bool parallelo = (versione == "omp");
+    bool parallelo = (versione != "seq");
 
     // lettura del file (i/o) e preparazione cronometrate a parte
     double t0 = omp_get_wtime();
@@ -292,6 +364,13 @@ int main(int argc, char** argv) {
     printf("risoluzione timer: %.1e s\n", omp_get_wtick());
     printf("tempo lettura: %.9f s\n", tempoLettura);
     printf("tempo preparazione: %.9f s\n", tempoPreparazione);
+
+    // lavoro per thread: esecuzione a parte, non cronometrata
+    if (versione == "lavoro") {
+        long triangoli = misuraLavoro(g, binaria);
+        printf("triangoli: %ld\n", triangoli);
+        return 0;
+    }
 
     // un riscaldamento non contato
     long triangoli = conta(g, binaria, parallelo);
