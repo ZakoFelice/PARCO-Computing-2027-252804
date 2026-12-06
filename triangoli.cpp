@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <omp.h>
 #include <string>
 #include <utility>
 #include <vector>
@@ -19,7 +20,6 @@ struct Pulizia {
 };
 
 // arco sempre (min, max): (3,1) e (1,3) diventano uguali
-// doppioni tolti dopo il sort
 vector<Arco> leggiArchi(const char* nomeFile, Pulizia& pulizia) {
     FILE* file = fopen(nomeFile, "r");
     if (file == NULL) {
@@ -46,13 +46,15 @@ vector<Arco> leggiArchi(const char* nomeFile, Pulizia& pulizia) {
         archi.push_back(Arco(u, v));
     }
     fclose(file);
+    return archi;
+}
 
+// dopo il sort i doppioni sono vicini e unique li toglie
+void togliDoppioni(vector<Arco>& archi, Pulizia& pulizia) {
     sort(archi.begin(), archi.end());
     size_t prima = archi.size();
     archi.erase(unique(archi.begin(), archi.end()), archi.end());
     pulizia.doppioni = prima - archi.size();
-
-    return archi;
 }
 
 // id snap con buchi -> rinumero 0..n-1
@@ -177,7 +179,7 @@ long contaTriangoli(const CSR& g, bool binaria) {
 
 int main(int argc, char** argv) {
     if (argc < 2) {
-        fprintf(stderr, "Uso: %s file_archi.txt [fusione|binaria]\n", argv[0]);
+        fprintf(stderr, "Uso: %s file_archi.txt [fusione|binaria] [ripetizioni]\n", argv[0]);
         return 1;
     }
     string kernel = "fusione";
@@ -188,11 +190,22 @@ int main(int argc, char** argv) {
         fprintf(stderr, "Kernel sconosciuto: %s (fusione o binaria)\n", kernel.c_str());
         return 1;
     }
+    int ripetizioni = 5;
+    if (argc >= 4) {
+        ripetizioni = atoi(argv[3]);
+    }
 
+    // lettura del file (i/o) e preparazione cronometrate a parte
+    double t0 = omp_get_wtime();
     Pulizia pulizia;
     vector<Arco> archi = leggiArchi(argv[1], pulizia);
+    double tempoLettura = omp_get_wtime() - t0;
+
+    t0 = omp_get_wtime();
+    togliDoppioni(archi, pulizia);
     int numVertici = rinumera(archi);
     CSR g = costruisciCSR(archi, numVertici);
+    double tempoPreparazione = omp_get_wtime() - t0;
 
     if (g.inizio[numVertici] != (int)archi.size()) {
         fprintf(stderr, "CSR sbagliato: inizio[n] diverso dal numero di archi\n");
@@ -204,9 +217,25 @@ int main(int argc, char** argv) {
     printf("doppioni tolti: %ld\n", pulizia.doppioni);
     printf("archi: %zu\n", archi.size());
     printf("vertici: %d\n", numVertici);
-
-    long triangoli = contaTriangoli(g, kernel == "binaria");
     printf("kernel: %s\n", kernel.c_str());
+    printf("risoluzione timer: %.1e s\n", omp_get_wtick());
+    printf("tempo lettura: %.9f s\n", tempoLettura);
+    printf("tempo preparazione: %.9f s\n", tempoPreparazione);
+
+    // un riscaldamento non contato
+    long triangoli = contaTriangoli(g, kernel == "binaria");
+    for (int r = 1; r <= ripetizioni; r++) {
+        t0 = omp_get_wtime();
+        long risultato = contaTriangoli(g, kernel == "binaria");
+        double tempo = omp_get_wtime() - t0;
+
+        if (risultato != triangoli) {
+            fprintf(stderr, "Conteggio diverso alla ripetizione %d\n", r);
+            return 1;
+        }
+        printf("tempo conteggio %d: %.9f s\n", r, tempo);
+    }
+
     printf("triangoli: %ld\n", triangoli);
     return 0;
 }
