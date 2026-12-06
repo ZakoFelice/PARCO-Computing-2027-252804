@@ -1,15 +1,22 @@
 #!/bin/sh
-# conta i triangoli dei grafi di prova con i due kernel
+# conta i triangoli dei grafi di prova con i due kernel,
+# in sequenziale e con openmp (3 thread, dynamic,1)
 # set -e: si ferma al primo grep che non trova il valore atteso
 set -e
 
+export OMP_NUM_THREADS=3
+export OMP_SCHEDULE="dynamic,1"
+
 for k in fusione binaria
 do
-    echo "kernel $k"
-    ./triangoli test/amicizie.txt $k       | grep "triangoli: 1$"
-    ./triangoli test/k4.txt $k             | grep "triangoli: 4$"
-    ./triangoli test/doppioni-cappi.txt $k | grep "triangoli: 1$"
-    ./triangoli test/id-sparsi.txt $k      | grep "triangoli: 1$"
+    for v in seq omp
+    do
+        echo "kernel $k, versione $v"
+        ./triangoli test/amicizie.txt $k $v       | grep "triangoli: 1$"
+        ./triangoli test/k4.txt $k $v             | grep "triangoli: 4$"
+        ./triangoli test/doppioni-cappi.txt $k $v | grep "triangoli: 1$"
+        ./triangoli test/id-sparsi.txt $k $v      | grep "triangoli: 1$"
+    done
 done
 
 echo "test ok"

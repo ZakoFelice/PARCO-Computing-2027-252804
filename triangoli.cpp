@@ -1,5 +1,5 @@
 // conteggio triangoli, grafo non orientato
-// lettura archi, pulizia, rinumerazione, csr, conteggio sequenziale
+// lettura archi, pulizia, rinumerazione, csr, conteggio seq e openmp
 
 #include <algorithm>
 #include <cstdio>
@@ -75,7 +75,7 @@ int rinumera(vector<Arco>& archi) {
     return id.size();
 }
 
-// vicini in avanti di u
+// csr: per ogni u solo i vicini con id maggiore
 struct CSR {
     int numVertici = 0;
     vector<int> inizio;  // numVertici + 1 elementi
@@ -162,7 +162,8 @@ int comuniBinaria(const CSR& g, int u, int v) {
 }
 
 // per ogni arco orientato (u, v): quanti vicini in comune hanno N+(u) e N+(v)
-long contaTriangoli(const CSR& g, bool binaria) {
+// ogni triangolo u < v < w si conta una volta sola, dall'arco (u, v)
+long contaSequenziale(const CSR& g, bool binaria) {
     long totale = 0;
     for (int u = 0; u < g.numVertici; u++) {
         for (int k = g.inizio[u]; k < g.inizio[u + 1]; k++) {
@@ -177,9 +178,64 @@ long contaTriangoli(const CSR& g, bool binaria) {
     return totale;
 }
 
+// stesso ciclo, vertici divisi fra i thread
+// g condiviso in sola lettura, k e v privati, totale con reduction
+// schedule letta da OMP_SCHEDULE
+long contaParallelo(const CSR& g, bool binaria) {
+    long totale = 0;
+    #pragma omp parallel for reduction(+:totale) schedule(runtime)
+    for (int u = 0; u < g.numVertici; u++) {
+        for (int k = g.inizio[u]; k < g.inizio[u + 1]; k++) {
+            int v = g.vicini[k];
+            if (binaria) {
+                totale += comuniBinaria(g, u, v);
+            } else {
+                totale += comuniFusione(g, u, v);
+            }
+        }
+    }
+    return totale;
+}
+
+long conta(const CSR& g, bool binaria, bool parallelo) {
+    if (parallelo) {
+        return contaParallelo(g, binaria);
+    }
+    return contaSequenziale(g, binaria);
+}
+
+// thread della squadra, letti dentro una regione parallela
+int threadEffettivi() {
+    int numThread = 1;
+    #pragma omp parallel
+    {
+        #pragma omp single
+        numThread = omp_get_num_threads();
+    }
+    return numThread;
+}
+
+// schedule impostata con OMP_SCHEDULE, da stampare insieme ai tempi
+string nomeSchedule() {
+    omp_sched_t tipo;
+    int chunk;
+    omp_get_schedule(&tipo, &chunk);
+    string nome = "altro";
+    if (tipo == omp_sched_static) {
+        nome = "static";
+    } else if (tipo == omp_sched_dynamic) {
+        nome = "dynamic";
+    } else if (tipo == omp_sched_guided) {
+        nome = "guided";
+    } else if (tipo == omp_sched_auto) {
+        nome = "auto";
+    }
+    return nome + "," + to_string(chunk);
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) {
-        fprintf(stderr, "Uso: %s file_archi.txt [fusione|binaria] [ripetizioni]\n", argv[0]);
+        fprintf(stderr, "Uso: %s file_archi.txt [fusione|binaria] [seq|omp] [ripetizioni]\n", argv[0]);
         return 1;
     }
     string kernel = "fusione";
@@ -190,10 +246,20 @@ int main(int argc, char** argv) {
         fprintf(stderr, "Kernel sconosciuto: %s (fusione o binaria)\n", kernel.c_str());
         return 1;
     }
-    int ripetizioni = 5;
+    string versione = "omp";
     if (argc >= 4) {
-        ripetizioni = atoi(argv[3]);
+        versione = argv[3];
     }
+    if (versione != "seq" && versione != "omp") {
+        fprintf(stderr, "Versione sconosciuta: %s (seq o omp)\n", versione.c_str());
+        return 1;
+    }
+    int ripetizioni = 5;
+    if (argc >= 5) {
+        ripetizioni = atoi(argv[4]);
+    }
+    bool binaria = (kernel == "binaria");
+    bool parallelo = (versione == "omp");
 
     // lettura del file (i/o) e preparazione cronometrate a parte
     double t0 = omp_get_wtime();
@@ -218,15 +284,20 @@ int main(int argc, char** argv) {
     printf("archi: %zu\n", archi.size());
     printf("vertici: %d\n", numVertici);
     printf("kernel: %s\n", kernel.c_str());
+    printf("versione: %s\n", versione.c_str());
+    if (parallelo) {
+        printf("thread: %d\n", threadEffettivi());
+        printf("schedule: %s\n", nomeSchedule().c_str());
+    }
     printf("risoluzione timer: %.1e s\n", omp_get_wtick());
     printf("tempo lettura: %.9f s\n", tempoLettura);
     printf("tempo preparazione: %.9f s\n", tempoPreparazione);
 
     // un riscaldamento non contato
-    long triangoli = contaTriangoli(g, kernel == "binaria");
+    long triangoli = conta(g, binaria, parallelo);
     for (int r = 1; r <= ripetizioni; r++) {
         t0 = omp_get_wtime();
-        long risultato = contaTriangoli(g, kernel == "binaria");
+        long risultato = conta(g, binaria, parallelo);
         double tempo = omp_get_wtime() - t0;
 
         if (risultato != triangoli) {
