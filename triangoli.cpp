@@ -106,6 +106,29 @@ CSR costruisciCSR(const vector<Arco>& archi, int numVertici) {
     return g;
 }
 
+// statistiche dei gradi per la tabella dei grafi
+// grado = vicini in avanti + vicini all'indietro
+void stampaGradi(const CSR& g) {
+    vector<int> grado(g.numVertici, 0);
+    int maxAvanti = 0;
+    for (int u = 0; u < g.numVertici; u++) {
+        int avanti = g.inizio[u + 1] - g.inizio[u];
+        grado[u] += avanti;
+        maxAvanti = max(maxAvanti, avanti);
+        for (int k = g.inizio[u]; k < g.inizio[u + 1]; k++) {
+            grado[g.vicini[k]]++;
+        }
+    }
+    int maxGrado = 0;
+    for (int u = 0; u < g.numVertici; u++) {
+        maxGrado = max(maxGrado, grado[u]);
+    }
+    double medio = 2.0 * g.vicini.size() / g.numVertici;
+    printf("grado medio: %.2f\n", medio);
+    printf("grado massimo: %d\n", maxGrado);
+    printf("vicini in avanti massimo: %d\n", maxAvanti);
+}
+
 // fusione: due indici sulle liste ordinate, avanza quello col valore piu' piccolo
 int comuniFusione(const CSR& g, int u, int v) {
     int i = g.inizio[u], fineU = g.inizio[u + 1];
@@ -355,6 +378,7 @@ int main(int argc, char** argv) {
     printf("doppioni tolti: %ld\n", pulizia.doppioni);
     printf("archi: %zu\n", archi.size());
     printf("vertici: %d\n", numVertici);
+    stampaGradi(g);
     printf("kernel: %s\n", kernel.c_str());
     printf("versione: %s\n", versione.c_str());
     if (parallelo) {

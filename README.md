@@ -7,6 +7,14 @@ Deliverable 1 di Introduction to Parallel Computing (UniTN, a.a. 2026–2027): c
 - Linux: `make` (serve `g++` con OpenMP).
 - macOS: `brew install libomp`, poi `make`.
 
+## Grafi
+
+* https://snap.stanford.edu/data/ca-GrQc.txt.gz
+* https://snap.stanford.edu/data/ca-CondMat.txt.gz
+* https://snap.stanford.edu/data/ca-AstroPh.txt.gz
+* https://snap.stanford.edu/data/email-Enron.txt.gz
+* https://snap.stanford.edu/data/facebook_combined.txt.gz
+
 ## Uso
 
 ```
