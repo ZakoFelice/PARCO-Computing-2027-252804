@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <omp.h>
 #include <string>
 #include <utility>
@@ -30,6 +31,10 @@ vector<Arco> leggiArchi(const char* nomeFile, Pulizia& pulizia) {
     vector<Arco> archi;
     char riga[256];
     while (fgets(riga, sizeof(riga), file) != NULL) {
+        if (strchr(riga, '\n') == NULL && !feof(file)) {
+            fprintf(stderr, "Riga troppo lunga in %s\n", nomeFile);
+            exit(1);
+        }
         int u, v;
         if (sscanf(riga, "%d %d", &u, &v) != 2) {
             continue;
@@ -123,8 +128,11 @@ void stampaGradi(const CSR& g) {
     for (int u = 0; u < g.numVertici; u++) {
         maxGrado = max(maxGrado, grado[u]);
     }
-    double medio = 2.0 * g.vicini.size() / g.numVertici;
-    printf("grado medio: %.2f\n", medio);
+    if (g.numVertici > 0) {
+        printf("grado medio: %.2f\n", 2.0 * g.vicini.size() / g.numVertici);
+    } else {
+        printf("grado medio: -\n");
+    }
     printf("grado massimo: %d\n", maxGrado);
     printf("vicini in avanti massimo: %d\n", maxAvanti);
 }
@@ -204,19 +212,33 @@ long contaSequenziale(const CSR& g, bool binaria) {
 // stesso ciclo, vertici divisi fra i thread
 // g condiviso in sola lettura, k e v privati, totale con reduction
 // schedule letta da OMP_SCHEDULE
-long contaParallelo(const CSR& g, bool binaria) {
+// tempo preso dentro la regione: parte quando tutti i thread sono pronti,
+// si ferma quando tutti hanno finito (fuori resta solo l'avvio della regione)
+long contaParallelo(const CSR& g, bool binaria, double& tempo) {
     long totale = 0;
-    #pragma omp parallel for reduction(+:totale) schedule(runtime)
-    for (int u = 0; u < g.numVertici; u++) {
-        for (int k = g.inizio[u]; k < g.inizio[u + 1]; k++) {
-            int v = g.vicini[k];
-            if (binaria) {
-                totale += comuniBinaria(g, u, v);
-            } else {
-                totale += comuniFusione(g, u, v);
+    double t0 = 0, t1 = 0;
+    #pragma omp parallel reduction(+:totale)
+    {
+        #pragma omp barrier
+        #pragma omp single
+        t0 = omp_get_wtime();
+
+        #pragma omp for schedule(runtime)
+        for (int u = 0; u < g.numVertici; u++) {
+            for (int k = g.inizio[u]; k < g.inizio[u + 1]; k++) {
+                int v = g.vicini[k];
+                if (binaria) {
+                    totale += comuniBinaria(g, u, v);
+                } else {
+                    totale += comuniFusione(g, u, v);
+                }
             }
         }
+
+        #pragma omp single
+        t1 = omp_get_wtime();
     }
+    tempo = t1 - t0;
     return totale;
 }
 
@@ -228,6 +250,35 @@ int passiRicerca(int n) {
         passi++;
     }
     return passi;
+}
+
+// passi stimati per l'arco (u, v): fusione |A| + |B|, binaria |corta| * passi della ricerca
+long passiArco(const CSR& g, int u, int v, bool binaria) {
+    int lungU = g.inizio[u + 1] - g.inizio[u];
+    int lungV = g.inizio[v + 1] - g.inizio[v];
+    if (binaria) {
+        return (long)min(lungU, lungV) * passiRicerca(max(lungU, lungV));
+    }
+    return lungU + lungV;
+}
+
+// quota del lavoro stimato che sta nel vertice piu' costoso:
+// nessuna schedule puo' dividere un vertice, quindi lo speedup resta sotto 1/quota
+void stampaVerticeMax(const CSR& g, bool binaria) {
+    long totale = 0, massimo = 0;
+    for (int u = 0; u < g.numVertici; u++) {
+        long passiU = 0;
+        for (int k = g.inizio[u]; k < g.inizio[u + 1]; k++) {
+            passiU += passiArco(g, u, g.vicini[k], binaria);
+        }
+        totale += passiU;
+        massimo = max(massimo, passiU);
+    }
+    if (totale > 0) {
+        printf("quota vertice max: %.4f\n", (double)massimo / totale);
+    } else {
+        printf("quota vertice max: -\n");
+    }
 }
 
 // lavoro per thread: vertici, passi stimati, tempo
@@ -253,17 +304,14 @@ long misuraLavoro(const CSR& g, bool binaria) {
         #pragma omp for schedule(runtime) nowait
         for (int u = 0; u < g.numVertici; u++) {
             mieiVertici++;
-            int lungU = g.inizio[u + 1] - g.inizio[u];
             for (int k = g.inizio[u]; k < g.inizio[u + 1]; k++) {
                 int v = g.vicini[k];
-                int lungV = g.inizio[v + 1] - g.inizio[v];
                 if (binaria) {
                     totale += comuniBinaria(g, u, v);
-                    mieiPassi += (long)min(lungU, lungV) * passiRicerca(max(lungU, lungV));
                 } else {
                     totale += comuniFusione(g, u, v);
-                    mieiPassi += lungU + lungV;
                 }
+                mieiPassi += passiArco(g, u, v, binaria);
             }
         }
 
@@ -287,16 +335,28 @@ long misuraLavoro(const CSR& g, bool binaria) {
     printf("thread effettivi: %d\n", numThread);
     printf("passi totali: %ld\n", passiSomma);
     printf("passi max/media: %.3f\n", passiMax / passiMedia);
-    printf("passi max/min: %.3f\n", (double)passiMax / passiMin);
-    printf("tempo max/min: %.3f\n", tempoMax / tempoMin);
+    // un thread senza lavoro ha minimo 0: il rapporto non ha senso
+    if (passiMin > 0) {
+        printf("passi max/min: %.3f\n", (double)passiMax / passiMin);
+    } else {
+        printf("passi max/min: -\n");
+    }
+    if (tempoMin > 0) {
+        printf("tempo max/min: %.3f\n", tempoMax / tempoMin);
+    } else {
+        printf("tempo max/min: -\n");
+    }
     return totale;
 }
 
-long conta(const CSR& g, bool binaria, bool parallelo) {
+long conta(const CSR& g, bool binaria, bool parallelo, double& tempo) {
     if (parallelo) {
-        return contaParallelo(g, binaria);
+        return contaParallelo(g, binaria, tempo);
     }
-    return contaSequenziale(g, binaria);
+    double t0 = omp_get_wtime();
+    long totale = contaSequenziale(g, binaria);
+    tempo = omp_get_wtime() - t0;
+    return totale;
 }
 
 // thread della squadra, letti dentro una regione parallela
@@ -353,6 +413,10 @@ int main(int argc, char** argv) {
     if (argc >= 5) {
         ripetizioni = atoi(argv[4]);
     }
+    if (ripetizioni < 1) {
+        fprintf(stderr, "Ripetizioni non valide: servono almeno 1\n");
+        return 1;
+    }
     bool binaria = (kernel == "binaria");
     bool parallelo = (versione != "seq");
 
@@ -379,6 +443,7 @@ int main(int argc, char** argv) {
     printf("archi: %zu\n", archi.size());
     printf("vertici: %d\n", numVertici);
     stampaGradi(g);
+    stampaVerticeMax(g, binaria);
     printf("kernel: %s\n", kernel.c_str());
     printf("versione: %s\n", versione.c_str());
     if (parallelo) {
@@ -397,11 +462,10 @@ int main(int argc, char** argv) {
     }
 
     // un riscaldamento non contato
-    long triangoli = conta(g, binaria, parallelo);
+    double tempo;
+    long triangoli = conta(g, binaria, parallelo, tempo);
     for (int r = 1; r <= ripetizioni; r++) {
-        t0 = omp_get_wtime();
-        long risultato = conta(g, binaria, parallelo);
-        double tempo = omp_get_wtime() - t0;
+        long risultato = conta(g, binaria, parallelo, tempo);
 
         if (risultato != triangoli) {
             fprintf(stderr, "Conteggio diverso alla ripetizione %d\n", r);
