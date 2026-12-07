@@ -1,7 +1,9 @@
 # binario compilato
 /triangoli
-# grafi scaricati (si riscaricano con lo script, non vanno nel repository)
+# grafi scaricati da SNAP (link nel README), non vanno nel repository
 /grafi/*.txt
 /grafi/*.gz
 __pycache__/
 .DS_Store
+# anteprime dei grafici (le figure del report sono i .pdf)
+risultati/**/*.png
