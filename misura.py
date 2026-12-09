@@ -1,5 +1,5 @@
 # lancia ./triangoli su grafi, kernel, thread e schedule e salva i dati grezzi
-# uso: python3 misura.py cartella_risultati   (es. risultati/mac)
+# uso: python3 misura.py cartella_risultati [thread]   (es. risultati/mac oppure risultati/cluster 1,2,4,8,16,32)
 
 import csv
 import os
@@ -65,9 +65,13 @@ def salvaSetup(cartella):
 
 def main():
     if len(sys.argv) < 2:
-        print("uso: python3 misura.py cartella_risultati")
+        print("uso: python3 misura.py cartella_risultati [thread]")
         return
     cartella = sys.argv[1]
+    # elenco dei thread facoltativo, separato da virgole (deve contenere 1)
+    listaThread = THREAD
+    if len(sys.argv) >= 3:
+        listaThread = [int(t) for t in sys.argv[2].split(",")]
     os.makedirs(cartella, exist_ok=True)
     salvaSetup(cartella)
 
@@ -103,7 +107,7 @@ def main():
             for r in range(len(tempi)):
                 scriviCampioni.writerow([grafo, kernel, "seq", 1, "-", r + 1, tempi[r]])
 
-            for thread in THREAD:
+            for thread in listaThread:
                 for schedule in SCHEDULE:
                     valori, tempi = lancia(grafo, kernel, "omp", thread, schedule)
                     if valori["triangoli"] != triangoli or valori["thread"] != str(thread):

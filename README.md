@@ -38,6 +38,25 @@ python3 misura.py risultati/mac
 python3 riepilogo.py risultati/mac
 ```
 
+## Cluster
+
+Con la VPN dell'università attiva:
+
+```
+ssh <utente>@hpc3-login.unitn.it
+git clone https://github.com/ZakoFelice/PARCO-Computing-2027-252804.git
+cd PARCO-Computing-2027-252804
+```
+
+Copiare i grafi decompressi in `grafi/`, controllare i core di un nodo con `pbsnodes -aS` e adattare `ncpus`, `ompthreads` e `THREAD` in `misura_cluster.pbs`, poi:
+
+```
+qsub misura_cluster.pbs
+qstat -u $USER
+```
+
+I risultati vanno in `risultati/cluster/`; i grafici si generano sul Mac con `grafici.py`.
+
 ## Grafici
 
 Serve matplotlib:

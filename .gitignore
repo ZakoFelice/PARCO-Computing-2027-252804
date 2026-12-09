@@ -7,3 +7,6 @@ __pycache__/
 .DS_Store
 # anteprime dei grafici (le figure del report sono i .pdf)
 risultati/**/*.png
+# uscite del job PBS
+triangoli.out
+triangoli.err

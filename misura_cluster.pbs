@@ -1,0 +1,31 @@
+#!/bin/bash
+# misura completa sul cluster: compila, verifica, misura e riassume
+# lanciare dalla cartella della repo: qsub misura_cluster.pbs
+#
+# prima di lanciarlo: controllare i core di un nodo (pbsnodes -aS) e mettere
+# lo stesso numero in ncpus, ompthreads e nell'ultimo valore di THREAD
+
+#PBS -N triangoli
+#PBS -o ./triangoli.out
+#PBS -e ./triangoli.err
+#PBS -q shortCPUQ
+#PBS -l walltime=0:30:00
+#PBS -l select=1:ncpus=32:ompthreads=32:mem=4gb
+# nodo intero, nessun altro job sullo stesso nodo (se qsub la rifiuta, togliere la riga)
+#PBS -l place=excl
+
+THREAD="1,2,4,8,16,32"
+
+module load GCC/13.3.0
+# da qui in poi ci si ferma al primo errore (per esempio se make test fallisce)
+set -e
+cd "$PBS_O_WORKDIR"
+echo "nodo: $(hostname)"
+g++ --version | head -1
+python3 --version
+
+make clean
+make
+make test
+python3 misura.py risultati/cluster "$THREAD"
+python3 riepilogo.py risultati/cluster
