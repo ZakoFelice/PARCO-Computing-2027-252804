@@ -1,0 +1,138 @@
+$ hostname
+MacBook-Pro-di-Leopoldo-2.local
+
+$ date
+Wed Dec  9 14:34:55 CET 2026
+
+$ uname -a
+Darwin MacBook-Pro-di-Leopoldo-2.local 25.5.0 Darwin Kernel Version 25.5.0: Mon Apr 27 20:41:12 PDT 2026; root:xnu-12377.121.6~2/RELEASE_ARM64_T6050 arm64
+
+$ lscpu || sysctl -n machdep.cpu.brand_string hw.ncpu hw.perflevel0.physicalcpu hw.perflevel1.physicalcpu
+Apple M5 Pro
+18
+6
+12
+
+$ sysctl hw.memsize hw.cachelinesize hw.l1dcachesize hw.l2cachesize || free -h
+hw.memsize: 51539607552
+hw.cachelinesize: 128
+hw.l1dcachesize: 65536
+hw.l2cachesize: 8388608
+
+$ g++ --version || clang++ --version
+Apple clang version 21.0.0 (clang-2100.1.1.101)
+Target: arm64-apple-darwin25.5.0
+Thread model: posix
+InstalledDir: /Library/Developer/CommandLineTools/usr/bin
+
+$ brew list --versions libomp || ldd ./triangoli | grep -i omp
+libomp 23.1.7 22.1.8
+
+$ git rev-parse HEAD
+acb62ffdcb8144a774d3629c2b86999dd4f02589
+
+$ git status --short -- . ':(exclude)risultati'
+
+$ echo OMP_PLACES=cores OMP_PROC_BIND=close OMP_DYNAMIC=false OMP_WAIT_POLICY=active
+OMP_PLACES=cores OMP_PROC_BIND=close OMP_DYNAMIC=false OMP_WAIT_POLICY=active
+
+$ OMP_NUM_THREADS=4 OMP_PLACES=cores OMP_PROC_BIND=close OMP_WAIT_POLICY=active OMP_DISPLAY_ENV=VERBOSE OMP_DISPLAY_AFFINITY=TRUE ./triangoli test/k4.txt fusione omp 1 2>&1
+
+OPENMP DISPLAY ENVIRONMENT BEGIN
+   _OPENMP='201611'
+  [host] KMP_ABORT_DELAY='0'
+  [host] KMP_ALIGN_ALLOC='64'
+  [host] KMP_ALL_THREADPRIVATE='128'
+  [host] KMP_ATOMIC_MODE='2'
+  [host] KMP_BLOCKTIME='2147483ms
+  [host] KMP_DETERMINISTIC_REDUCTION='FALSE'
+  [host] KMP_DEVICE_THREAD_LIMIT='2147483647'
+  [host] KMP_DISP_NUM_BUFFERS='7'
+  [host] KMP_DUPLICATE_LIB_OK='FALSE'
+  [host] KMP_ENABLE_TASK_THROTTLING='TRUE'
+  [host] KMP_FORCE_MONOTONIC_DYNAMIC_SCHEDULE='FALSE'
+  [host] KMP_FORCE_REDUCTION: value is not defined
+  [host] KMP_FOREIGN_THREADS_THREADPRIVATE='TRUE'
+  [host] KMP_FORKJOIN_BARRIER='2,2'
+  [host] KMP_FORKJOIN_BARRIER_PATTERN='hyper,hyper'
+  [host] KMP_FORKJOIN_FRAMES='TRUE'
+  [host] KMP_FORKJOIN_FRAMES_MODE='3'
+  [host] KMP_GTID_MODE='0'
+  [host] KMP_HANDLE_SIGNALS='FALSE'
+  [host] KMP_HOT_TEAMS_MAX_LEVEL='1'
+  [host] KMP_HOT_TEAMS_MODE='0'
+  [host] KMP_INIT_AT_FORK='TRUE'
+  [host] KMP_ITT_PREPARE_DELAY='0'
+  [host] KMP_LIBRARY='turnaround'
+  [host] KMP_LOCK_KIND='queuing'
+  [host] KMP_MALLOC_POOL_INCR='1M'
+  [host] KMP_NESTING_MODE=0
+  [host] KMP_NUM_LOCKS_IN_BLOCK='1'
+  [host] KMP_PLAIN_BARRIER='2,2'
+  [host] KMP_PLAIN_BARRIER_PATTERN='hyper,hyper'
+  [host] KMP_REDUCTION_BARRIER='1,1'
+  [host] KMP_REDUCTION_BARRIER_PATTERN='hyper,hyper'
+  [host] KMP_SCHEDULE='static,balanced;guided,iterative'
+  [host] KMP_SETTINGS='FALSE'
+  [host] KMP_SPIN_BACKOFF_PARAMS='256,100'
+  [host] KMP_STACKOFFSET='0'
+  [host] KMP_STACKPAD='0'
+  [host] KMP_STACKSIZE='8176k'
+  [host] KMP_STORAGE_MAP='FALSE'
+  [host] KMP_TASKING='2'
+  [host] KMP_TASKLOOP_MIN_TASKS='0'
+  [host] KMP_TASK_STEALING_CONSTRAINT='1'
+  [host] KMP_TEAMS_THREAD_LIMIT='18'
+  [host] KMP_USE_YIELD='0'
+  [host] KMP_VERSION='FALSE'
+  [host] KMP_WARNINGS='TRUE'
+  [host] LIBOMP_NUM_HIDDEN_HELPER_THREADS='0'
+  [host] LIBOMP_USE_HIDDEN_HELPER_TASK='FALSE'
+  [host] OMP_AFFINITY_FORMAT='OMP: pid %P tid %i thread %n bound to OS proc set {%A}'
+  [host] OMP_ALLOCATOR='omp_default_mem_alloc'
+  [host] OMP_CANCELLATION='FALSE'
+  [host] OMP_DEFAULT_DEVICE='0'
+  [host] OMP_DISPLAY_AFFINITY='TRUE'
+  [host] OMP_DISPLAY_ENV='VERBOSE'
+  [host] OMP_DYNAMIC='FALSE'
+  [host] OMP_MAX_ACTIVE_LEVELS='1'
+  [host] OMP_MAX_TASK_PRIORITY='0'
+  [host] OMP_NESTED: deprecated; max-active-levels-var=1
+  [host] OMP_NUM_TEAMS='0'
+  [host] OMP_NUM_THREADS='4'
+  [host] OMP_PROC_BIND='close'
+  [host] OMP_SCHEDULE='static'
+  [host] OMP_STACKSIZE='8176k'
+  [host] OMP_TARGET_OFFLOAD=DEFAULT
+  [host] OMP_TEAMS_THREAD_LIMIT='0'
+  [host] OMP_THREAD_LIMIT='2147483647'
+  [host] OMP_TOOL='enabled'
+  [host] OMP_TOOL_LIBRARIES: value is not defined
+  [host] OMP_TOOL_VERBOSE_INIT: value is not defined
+  [host] OMP_WAIT_POLICY='ACTIVE'
+OPENMP DISPLAY ENVIRONMENT END
+
+
+righe lette: 6
+cappi tolti: 0
+doppioni tolti: 0
+archi: 6
+vertici: 4
+grado medio: 3.00
+grado massimo: 3
+vicini in avanti massimo: 3
+quota vertice max: 0.6667
+kernel: fusione
+versione: omp
+OMP: pid 87392 tid 259 thread 0 bound to OS proc set {undefined}
+OMP: pid 87392 tid 7683 thread 2 bound to OS proc set {undefined}
+OMP: pid 87392 tid 2819 thread 1 bound to OS proc set {undefined}
+OMP: pid 87392 tid 7427 thread 3 bound to OS proc set {undefined}
+thread: 4
+schedule: static,0
+risoluzione timer: 1.0e-06 s
+tempo lettura: 0.000023127 s
+tempo preparazione: 0.000000954 s
+tempo conteggio 1: 0.000000954 s
+triangoli: 4
+
