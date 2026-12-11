@@ -2,7 +2,7 @@ $ hostname
 MacBook-Pro-di-Leopoldo-2.local
 
 $ date
-Wed Dec  9 14:34:55 CET 2026
+Thu Dec 10 09:10:23 CET 2026
 
 $ uname -a
 Darwin MacBook-Pro-di-Leopoldo-2.local 25.5.0 Darwin Kernel Version 25.5.0: Mon Apr 27 20:41:12 PDT 2026; root:xnu-12377.121.6~2/RELEASE_ARM64_T6050 arm64
@@ -29,9 +29,11 @@ $ brew list --versions libomp || ldd ./triangoli | grep -i omp
 libomp 23.1.7 22.1.8
 
 $ git rev-parse HEAD
-acb62ffdcb8144a774d3629c2b86999dd4f02589
+0166532fa6a9d31bac5e2c3a0a814a2a4c1828e7
 
 $ git status --short -- . ':(exclude)risultati'
+ M report/pedron-252804-D1.tex
+?? report/pedron-252804-D1.pdf
 
 $ echo OMP_PLACES=cores OMP_PROC_BIND=close OMP_DYNAMIC=false OMP_WAIT_POLICY=active
 OMP_PLACES=cores OMP_PROC_BIND=close OMP_DYNAMIC=false OMP_WAIT_POLICY=active
@@ -124,15 +126,15 @@ vicini in avanti massimo: 3
 quota vertice max: 0.6667
 kernel: fusione
 versione: omp
-OMP: pid 87392 tid 259 thread 0 bound to OS proc set {undefined}
-OMP: pid 87392 tid 7683 thread 2 bound to OS proc set {undefined}
-OMP: pid 87392 tid 2819 thread 1 bound to OS proc set {undefined}
-OMP: pid 87392 tid 7427 thread 3 bound to OS proc set {undefined}
+OMP: pid 97727 tid 259 thread 0 bound to OS proc set {undefined}
+OMP: pid 97727 tid 2563 thread 1 bound to OS proc set {undefined}
+OMP: pid 97727 tid 7427 thread 2 bound to OS proc set {undefined}
+OMP: pid 97727 tid 7171 thread 3 bound to OS proc set {undefined}
 thread: 4
 schedule: static,0
 risoluzione timer: 1.0e-06 s
-tempo lettura: 0.000023127 s
-tempo preparazione: 0.000000954 s
+tempo lettura: 0.000036955 s
+tempo preparazione: 0.000001907 s
 tempo conteggio 1: 0.000000954 s
 triangoli: 4
 

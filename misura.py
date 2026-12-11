@@ -87,10 +87,12 @@ def main():
     scriviGrafi = csv.writer(grafi)
     scriviGrafi.writerow(["grafo", "vertici", "archi", "grado_medio", "grado_massimo",
                           "avanti_massimo", "triangoli", "tempo_lettura_s", "tempo_preparazione_s",
-                          "quota_vertice_max_fusione", "quota_vertice_max_binaria"])
+                          "quota_vertice_max_fusione", "quota_vertice_max_binaria",
+                          "quota_tempo_max_fusione", "quota_tempo_max_binaria"])
 
     for grafo in GRAFI:
         quote = []
+        quoteTempo = []
         for kernel in KERNEL:
             # sequenziale di riferimento: stesso totale per i due kernel
             valori, tempi = lancia(grafo, kernel, "seq", 1, "static")
@@ -104,6 +106,7 @@ def main():
                 print("ERRORE", grafo, "i due kernel danno totali diversi")
                 return
             quote.append(valori["quota vertice max"])
+            quoteTempo.append(valori["quota tempo vertice max"])
             for r in range(len(tempi)):
                 scriviCampioni.writerow([grafo, kernel, "seq", 1, "-", r + 1, tempi[r]])
 
@@ -124,7 +127,7 @@ def main():
                     scriviLavoro.writerow([grafo, kernel, thread, schedule, valori["passi max/media"],
                                            valori["passi max/min"], valori["tempo max/min"]])
                 print(grafo, kernel, thread, "thread fatto")
-        scriviGrafi.writerow(rigaGrafo + quote)
+        scriviGrafi.writerow(rigaGrafo + quote + quoteTempo)
 
     campioni.close()
     lavoro.close()

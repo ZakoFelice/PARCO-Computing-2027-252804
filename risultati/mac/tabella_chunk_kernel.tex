@@ -1,0 +1,12 @@
+\begin{tabular}{l rr rrrrrrr r}
+\toprule
+ & \multicolumn{2}{c}{seq.\ (ms)} & \multicolumn{7}{c}{merge, speedup at 16 threads} & binary \\
+Graph & merge & binary & \texttt{static} & \texttt{static,1} & \texttt{static,16} & \texttt{dynamic,1} & \texttt{dynamic,16} & \texttt{dynamic,64} & \texttt{guided,16} & best \\
+\midrule
+ca-GrQc & 0.40 & 0.29 & 5.2 & 8.5 & 9.9 & 2.5 & 9.3 & 11.1 & 7.1 & 12.0 \\
+ca-CondMat & 3.43 & 3.68 & 7.1 & 11.2 & 11.0 & 6.0 & 13.2 & 13.0 & 10.4 & 12.3 \\
+ca-AstroPh & 22.66 & 27.71 & 6.1 & 11.4 & 12.5 & 13.2 & 14.5 & 14.4 & 11.5 & 11.4 \\
+email-Enron & 52.13 & 34.29 & 0.7 & 5.6 & 5.6 & 8.5 & 8.1 & 5.3 & 0.7 & 13.1 \\
+ego-Facebook & 16.91 & 22.79 & 4.9 & 6.2 & 5.5 & 9.0 & 8.8 & 8.8 & 7.6 & 10.1 \\
+\bottomrule
+\end{tabular}

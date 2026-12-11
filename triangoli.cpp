@@ -349,6 +349,39 @@ long misuraLavoro(const CSR& g, bool binaria) {
     return totale;
 }
 
+// stessa quota ma in tempo vero: tempo del vertice piu' lento diviso il tempo
+// di tutto il conteggio sequenziale (per ogni vertice il minimo su 3 passate)
+void stampaVerticeMaxTempo(const CSR& g, bool binaria) {
+    vector<double> tempoVertice(g.numVertici, 1e9);
+    double tempoTotale = 1e9;
+    long totale = 0;
+    for (int passata = 0; passata < 3; passata++) {
+        double inizio = omp_get_wtime();
+        for (int u = 0; u < g.numVertici; u++) {
+            double t0 = omp_get_wtime();
+            for (int k = g.inizio[u]; k < g.inizio[u + 1]; k++) {
+                if (binaria) {
+                    totale += comuniBinaria(g, u, g.vicini[k]);
+                } else {
+                    totale += comuniFusione(g, u, g.vicini[k]);
+                }
+            }
+            tempoVertice[u] = min(tempoVertice[u], omp_get_wtime() - t0);
+        }
+        tempoTotale = min(tempoTotale, omp_get_wtime() - inizio);
+    }
+    double massimo = 0;
+    for (int u = 0; u < g.numVertici; u++) {
+        massimo = max(massimo, tempoVertice[u]);
+    }
+    // totale serve solo a non far togliere i conteggi al compilatore
+    if (tempoTotale > 0 && totale >= 0) {
+        printf("quota tempo vertice max: %.4f\n", massimo / tempoTotale);
+    } else {
+        printf("quota tempo vertice max: -\n");
+    }
+}
+
 long conta(const CSR& g, bool binaria, bool parallelo, double& tempo) {
     if (parallelo) {
         return contaParallelo(g, binaria, tempo);
@@ -444,6 +477,9 @@ int main(int argc, char** argv) {
     printf("vertici: %d\n", numVertici);
     stampaGradi(g);
     stampaVerticeMax(g, binaria);
+    if (!parallelo) {
+        stampaVerticeMaxTempo(g, binaria);
+    }
     printf("kernel: %s\n", kernel.c_str());
     printf("versione: %s\n", versione.c_str());
     if (parallelo) {

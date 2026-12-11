@@ -10,11 +10,11 @@
 #PBS -e ./triangoli.err
 #PBS -q shortCPUQ
 #PBS -l walltime=0:30:00
-#PBS -l select=1:ncpus=32:ompthreads=32:mem=4gb
+#PBS -l select=1:ncpus=64:ompthreads=64:mem=8gb
 # nodo intero, nessun altro job sullo stesso nodo (se qsub la rifiuta, togliere la riga)
 #PBS -l place=excl
 
-THREAD="1,2,4,8,16,32"
+THREAD="1,2,4,8,16,32,64"
 
 module load GCC/13.3.0
 # da qui in poi ci si ferma al primo errore (per esempio se make test fallisce)
