@@ -1,0 +1,137 @@
+% Report del Deliverable 1: IEEE conference, massimo 4 pagine piu' riferimenti.
+% Compilare due volte con pdflatex dalla cartella report/.
+% Figure e tabelle si rigenerano dai dati con grafici.py e tabelle.py.
+\documentclass[conference,a4paper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx,courier}
+\usepackage{amsmath,booktabs,graphicx}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\Nplus}{N^{+}}
+\newcommand{\risultati}{../risultati/cluster}
+\newcommand{\repository}{\url{https://github.com/ZakoFelice/PARCO-Computing-2027-252804}}
+\newcommand{\commit}{\texttt{392f4b8}}
+\hypersetup{pdftitle={Triangle Counting with OpenMP},pdfauthor={Leopoldo Pedron}}
+
+\begin{document}
+\title{Triangle Counting with OpenMP:\\ Distributing Irregular Work Among Threads}
+\author{\IEEEauthorblockN{Leopoldo Pedron}
+\IEEEauthorblockA{Introduction to Parallel Computing, Deliverable 1, University of Trento\\
+Student ID 252804\\
+\href{mailto:leopoldo.pedron@studenti.unitn.it}{leopoldo.pedron@studenti.unitn.it}\\
+Repository: \repository}}
+\maketitle
+
+\begin{abstract}
+Exact triangle counting is easy to state but hard to parallelize well: the work of each vertex depends on the length of the neighbor lists it intersects, and it varies widely from vertex to vertex. We count triangles with the forward algorithm on a sorted CSR, parallelize the counting loop with OpenMP, and compare seven loop schedules and two intersection kernels (merge and binary search) on five SNAP graphs, from 1 to 64 threads on one node of the university cluster. The schedule decides the outcome: with static blocks one thread can receive 38 times the average work and the speedup stays near 1, while dynamic scheduling reaches up to 38.5 with 64 threads. When a single vertex dominates the work, its share of the time limits the attainable speedup.
+\end{abstract}
+
+\begin{IEEEkeywords}
+OpenMP, triangle counting, scheduling, load balancing, sparse graphs
+\end{IEEEkeywords}
+
+\section{Introduction}
+Let $G=(V,E)$ be a simple undirected graph with $n=|V|$ vertices and $m=|E|$ edges. A triangle is a set of three pairwise adjacent vertices, and their number is $T(G)=\mathrm{tr}(A^3)/6$, where $A$ is the adjacency matrix. Triangle counts are the basis of the clustering coefficient and of transitivity, which describe the community structure of a network \cite{kolda}.
+
+Counting is simple; splitting the count among threads is not. Each vertex intersects its neighbor list with those of its neighbors, so a few high-degree vertices can carry a large share of the work. This report asks one question: \emph{how should this irregular work be distributed among OpenMP threads, and what limits the speedup?}
+
+\textbf{Hypotheses.}
+H1: with static blocks (the default schedule) the expensive vertices end up on a few threads and the speedup collapses.
+H2: distributing vertices in turns (\texttt{static,1}) or on demand (\texttt{dynamic}, \texttt{guided}) restores the balance; small chunks balance better but add scheduling overhead.
+H3 (alternative kernel): binary search beats merge only when the two lists to intersect have very different lengths.
+
+\begin{figure}[t]
+\hrule\smallskip
+\begin{tabbing}
+\hspace{1em}\=\hspace{1em}\=\hspace{1em}\=\kill
+\textbf{in parallel for} each vertex $u$ \quad (\texttt{schedule(runtime)})\\
+\> \textbf{for each} $v \in \Nplus(u)$\\
+\>\> $T \gets T + |\Nplus(u)\cap\Nplus(v)|$ \quad (merge or binary search)\\
+\textbf{return} $T$ \quad (\texttt{reduction(+:T)})
+\end{tabbing}
+\smallskip\hrule
+\caption{Parallel count: the loop over vertices is scheduled at run time and the per-thread partial counts are summed by the reduction.}
+\label{fig:alg}
+\end{figure}
+
+\begin{table*}[t]
+\caption{Graphs after cleaning: vertices with at least one edge, edges, average and maximum degree, triangles, reading and preprocessing times, and share $q$ of the sequential merge time spent on the most expensive vertex.}
+\label{tab:grafi}\centering\footnotesize
+\input{\risultati/tabella_grafi.tex}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{\risultati/speedup.pdf}
+\caption{Strong scaling of the merge kernel: speedup over the best sequential time (median of 10 runs; the bar extends to the speedup computed with the 90th percentile), ideal line and bound $1/q$ set by the most expensive vertex.}
+\label{fig:speedup}
+\end{figure*}
+
+\section{Related Work}
+Algebraic methods count triangles with masked or triangular matrix products, without forming $A^3$ \cite{azad,low}. Intersection of sorted lists, possibly with binning, counts per edge on CPUs at a cost linear in the list lengths \cite{green}. MapReduce spreads the count over many machines for graphs that do not fit in one \cite{kolda}. We follow sorted-list intersection on a multicore CPU and focus on how to distribute its irregular work.
+
+\section{Method}
+\subsection{Preprocessing and representation}
+We read the edge list, discard self-loops and duplicates, and store each edge as $(\min,\max)$. Vertices are renumbered $0,\dots,n-1$ keeping the order of their IDs. We then build a CSR that keeps, for each vertex $u$, only its forward neighbors $\Nplus(u)=\{v\in N(u): v>u\}$: an offset array (exclusive prefix sum of the list lengths) and one contiguous, sorted array of neighbors. Preprocessing is timed separately (Table~\ref{tab:grafi}) and is not part of the speedup.
+
+\subsection{Counting and correctness}
+We use the \emph{forward} algorithm~\cite{schank}: for each edge $(u,v)$ with $u<v$, the common forward neighbors $w\in\Nplus(u)\cap\Nplus(v)$ close a triangle $u<v<w$, so every triangle is counted exactly once. The \emph{merge} kernel scans the two sorted lists together, with cost $|\Nplus(u)|+|\Nplus(v)|$; the \emph{binary search} kernel looks up each element of the shorter list (length $c$) in the longer one (length $l$), with cost $c\log l$. Memory is $O(n+m)$.
+
+Correctness is checked at two levels. A test script runs both kernels, sequential and parallel, on small graphs with known counts (one triangle, $K_4$ with 4, a graph with duplicates and self-loops, a graph with sparse IDs). During the measurements, every kernel, schedule and thread count is compared with the sequential count: all match, and the five totals equal those published by SNAP.
+
+\subsection{Parallelization (PCAM)}
+\textbf{Partitioning.} One task is a vertex $u$ with all its forward edges. Its cost grows with the lengths of the lists it intersects, so tasks are unbalanced by nature. \textbf{Communication.} The CSR is shared read-only; partial counts are combined with \texttt{reduction(+:T)}, with no atomics. \textbf{Agglomeration.} The chunk groups consecutive vertices: large chunks reduce scheduling overhead but may group heavy vertices together, small chunks balance better but cost more. \textbf{Mapping.} \texttt{schedule(runtime)} lets us switch among seven schedules without recompiling; threads are pinned to cores (\texttt{OMP\_PLACES=cores}, \texttt{OMP\_PROC\_BIND=close}).
+
+Two quantities follow from this design and guide the experiments. Since a vertex is never split, if the most expensive vertex takes a share $q$ of the sequential time, no schedule can exceed a speedup of $1/q$ (Table~\ref{tab:grafi}). To see the imbalance directly, an instrumented run sums for each thread the estimated cost of its edges ($|\Nplus(u)|+|\Nplus(v)|$ steps for merge) and reports the ratio between the most loaded thread and the average.
+
+\begin{table*}[t]
+\caption{Sequential times of the two kernels and speedup of the merge kernel with 64 threads for each schedule; the last column is the best speedup of binary search with 64 threads.}
+\label{tab:chunk}\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\input{\risultati/tabella_chunk_kernel.tex}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{\risultati/sbilanciamento.pdf}
+\caption{Imbalance with 64 threads (merge kernel): estimated work of the most loaded thread divided by the average; 1 means perfect balance.}
+\label{fig:sbilanciamento}
+\end{figure}
+
+\section{Experimental Setup}
+\textbf{Platform.} One node of the University of Trento HPC cluster: four Intel Xeon Gold 5220 (72 cores, four NUMA nodes), 755 GiB of memory, reserved exclusively through PBS; we use up to 64 cores. GCC 13.3.0 with \texttt{-O2 -std=c++17 -fopenmp}; threads pinned as above.
+
+\textbf{Data.} Five SNAP graphs~\cite{snap} of different sizes and degree distributions (Table~\ref{tab:grafi}): from ca-GrQc, with short and regular lists, to email-Enron and ego-Facebook, with a few vertices of very high degree.
+
+\textbf{Metrics.} We time only the counting phase with \texttt{omp\_get\_wtime}, between two barriers inside the parallel region. Each configuration has one warm-up and ten measured runs; we report the median and the 90th percentile. Speedup is $S=T_{\rm seq}/T_p$, where $T_{\rm seq}$ is the faster of the two sequential kernels; efficiency is $S/p$. Strong scaling uses 1, 2, 4, \ldots, 64 threads and seven schedules.
+
+\section{Results}
+With 64 threads, \texttt{dynamic} gives the highest speedup of the merge kernel on four graphs out of five (Table~\ref{tab:chunk}): 38.5 on ca-AstroPh (efficiency 0.60), 24.8 on ca-CondMat, 13.1 on email-Enron and 11.2 on ego-Facebook, against 15.2, 12.7, 1.1 and 7.2 with \texttt{static}. The exception is ca-GrQc, the smallest graph: with 64 threads the count takes less than 0.1~ms, so the cost of handing out chunks outweighs the gain in balance; \texttt{static,16} wins (8.9) and the best speedup (12.2) is reached with 32 threads. Fig.~\ref{fig:sbilanciamento} shows the cause of the differences.
+
+\section{Discussion}
+\textbf{H1: confirmed.} With \texttt{static}, the most loaded thread does 2.9 to 7.1 times the average work on four graphs and 38 times on email-Enron (Fig.~\ref{fig:sbilanciamento}). On Enron the speedup stays between 0.8 and 1.1 from 1 to 64 threads: the expensive vertices are close together in the ID order, so a single block holds about 60\% of the work. What matters is not only how skewed the degrees are, but \emph{where} the heavy vertices are.
+
+\textbf{H2: confirmed, with a cost.} \texttt{static,1} already brings Enron from 1.1 to 11.5, with no runtime scheduling. \texttt{dynamic} does best overall, but the chunk must fit the graph: chunk 1 is too costly on ca-AstroPh (20.7 against 38.5 with chunk 16), while chunk 64 groups heavy vertices again on Enron (6.7 against 13.1 with chunk 1). \texttt{guided,16} fails on Enron (1.1) because its first and largest chunk contains the expensive region. On ego-Facebook no schedule goes beyond 11.7 (with 32 threads): one vertex takes 6.0\% of the sequential time, which caps the speedup at $1/q\approx16.7$, and the curve flattens before reaching it.
+
+\textbf{H3: mostly refuted on this machine.} Sequentially, merge is 1.5 to 2.1 times faster than binary search on all five graphs, including email-Enron (54.8 against 93.3~ms). The one exception is ego-Facebook with 64 threads, where binary search reaches 12.7 against 11.2: there the speedup is limited by the heaviest vertex, whose long list meets much shorter ones, the case where binary search is cheaper. This fits H3, but we did not time that vertex with binary search.
+
+\textbf{Limitations.} The graphs are small for 64 threads: the sequential count takes 0.6 to 55~ms, so thread management weighs on the smaller graphs (efficiency of \texttt{dynamic,16} with 64 threads from 0.12 to 0.60). We tested only the vertex as unit of work and the ID order; a per-edge partition or a degree-based orientation would change the imbalance, and a per-edge partition would remove the bound $1/q$: on ego-Facebook the speedup should then exceed 16.7. The graph is built by one thread, so its memory probably sits on one NUMA node; with \texttt{close} binding, beyond 18 threads the team spans several sockets, so part of the efficiency loss at 32--64 threads may come from remote memory accesses rather than from scheduling. We did not separate the two effects. On a laptop (Apple M5 Pro, clang) binary search was faster on email-Enron; since hardware and compiler change together, we cannot say why.
+
+\section{Conclusion}
+Exact triangle counting on a multicore CPU scales well only if the schedule follows the irregularity of the work: on email-Enron static blocks stay at a speedup of about 1, while the cyclic and dynamic distributions reach 11.5 and 13.1, and dynamic reaches 38.5 on ca-AstroPh. When one vertex dominates, its share of the time sets the ceiling, and only a finer unit of work can raise it. Before moving to MPI we will test a per-edge partition and NUMA-aware memory placement, which address the two limits found here. For the final deliverable we will move the count to distributed memory with MPI, balancing the expensive vertices across nodes rather than the number of vertices.
+
+\section*{Data and Code}
+Code, raw timings and the scripts that produce tables and figures are in \repository, revision \commit: cluster data in \texttt{risultati/cluster}, laptop data in \texttt{risultati/mac}. Build, test, measurement and plotting commands are in the README.
+
+\section*{Use of Artificial Intelligence}
+The design, implementation, experimental work, and analysis presented in this project are the author's own. Throughout the workflow, a generative AI assistant (Claude, Anthropic) was used as a general support tool, much like standard documentation or reference material, to explore theoretical questions, assist with routine coding tasks, and refine the overall writing and presentation of the report. All experiments, results, and technical conclusions were produced and verified directly by the author.
+
+\begin{thebibliography}{9}
+\bibitem{azad} A. Azad, A. Buluç, and J. R. Gilbert, ``Parallel triangle counting and enumeration using matrix algebra,'' in \emph{IEEE IPDPS Workshops}, 2015, pp. 804--811.
+\bibitem{low} T. M. Low, V. N. Rao, M. Lee, D. Popovici, F. Franchetti, and S. McMillan, ``First look: Linear algebra-based triangle counting without matrix multiplication,'' in \emph{IEEE HPEC}, 2017, pp. 1--6.
+\bibitem{green} O. Green \emph{et al.}, ``Logarithmic radix binning and vectorized triangle counting,'' in \emph{IEEE HPEC}, 2018, pp. 1--7.
+\bibitem{kolda} T. G. Kolda, A. Pinar, T. Plantenga, C. Seshadhri, and C. Task, ``Counting triangles in massive graphs with MapReduce,'' \emph{SIAM J. Sci. Comput.}, vol. 36, no. 5, pp. S48--S77, 2014.
+\bibitem{schank} T. Schank and D. Wagner, ``Finding, counting and listing all triangles in large graphs, an experimental study,'' in \emph{WEA 2005}, LNCS 3503, 2005.
+\bibitem{snap} J. Leskovec and A. Krevl, \emph{SNAP Datasets: Stanford Large Network Dataset Collection}, 2014. \url{https://snap.stanford.edu/data/}
+\end{thebibliography}
+\end{document}
